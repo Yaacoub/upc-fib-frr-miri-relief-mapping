@@ -1,0 +1,242 @@
+\documentclass[a4paper]{article}
+
+% Packages from template (simplified)
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1in]{geometry}
+\usepackage[parfill]{parskip}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{authblk}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{makecell}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage{xurl}
+\usepackage{listings}
+\setlength{\emergencystretch}{3em}
+
+\lstdefinelanguage{GLSL}{
+  morekeywords={
+    attribute, const, uniform, varying, break, continue, do, for, while,
+    if, else, in, out, inout, float, int, uint, void, bool, true, false,
+    lowp, mediump, highp, precision, invariant, discard, return,
+    mat2, mat3, mat4, vec2, vec3, vec4, ivec2, ivec3, ivec4,
+    bvec2, bvec3, bvec4, sampler2D, sampler2DArray, sampler3D,
+    samplerCube, layout, version, core
+  },
+  sensitive=true,
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]"
+}
+
+\lstdefinestyle{cpp}{
+  language=C++,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\bfseries\color{blue!70!black},
+  commentstyle=\itshape\color{gray},
+  stringstyle=\color{orange!80!black},
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  numbersep=8pt,
+  frame=single,
+  rulecolor=\color{black!20},
+  backgroundcolor=\color{black!3},
+  breaklines=true,
+  showstringspaces=false,
+  tabsize=4,
+  captionpos=b,
+  aboveskip=1em,
+  belowskip=0.5em
+}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  keywordstyle=\bfseries\color{blue!70!black},
+  commentstyle=\itshape\color{gray},
+  stringstyle=\color{orange!80!black},
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  numbersep=8pt,
+  frame=single,
+  rulecolor=\color{black!20},
+  backgroundcolor=\color{black!3},
+  breaklines=true,
+  showstringspaces=false,
+  tabsize=4,
+  captionpos=b,
+  aboveskip=1em,
+  belowskip=0.5em
+}
+
+% Report custom commands
+\newcommand{\code}[1]{\texttt{#1}}
+
+% MARK:- Styling
+\renewcommand\Affilfont{\small\itshape}
+
+% MARK:- Title
+\title{\textbf{Relief Mapping} \\
+\large Fast Realistic Rendering}
+\author{Peter Yaacoub}
+\affil{Facultat d'Informàtica de Barcelona \\ Universitat Politècnica de Catalunya (UPC)}
+\date{}
+
+% MARK:- Document
+\begin{document}
+\maketitle
+
+\section{Implementation Overview}
+
+The central implementation is split across a small number of files:
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{p{0.28\textwidth} p{0.64\textwidth}}
+\toprule
+\textbf{File} & \textbf{Role} \\
+\midrule
+\code{glwidget.cc} \code{glwidget.h} & OpenGL state, mesh loading, relief map generation, texture upload, rendering, and parameter updates. \\
+\code{main\_window.cc} \code{main\_window.h} \code{main\_window.ui} & UI wiring for sliders, spin boxes, checkboxes, and the search-mode combo box. \\
+\code{shaders/map\_gen.vert} \code{shaders/map\_gen.frag} & Face-based map generation. \\
+\code{shaders/mesh.vert} \code{shaders/mesh.frag} & Relief-mapping reconstruction, linear search, binary refinement, and error view. \\
+\code{mesh\_io.cc} \code{triangle\_mesh.cc} & Mesh import and geometric helpers used during preprocessing. \\
+\bottomrule
+\end{tabular}
+\caption{Main code paths used to implement the project.}
+\end{table}
+
+The map generation stage is handled by \code{GLWidget::GenerateReliefMaps()}. That function normalizes the mesh, iterates over the six cube directions, rasterizes the projected triangles, and stores the depth and normal data for each face. The resulting maps are uploaded as OpenGL textures and later sampled by layer in the shader.
+
+The proxy geometry is created in \code{GLWidget::UploadCube()}. Instead of drawing the whole object directly, the application renders a cube-like support surface. This is the geometry that the fragment shader ray-marches through.
+
+The user interface is wired in \code{main\_window.cc}. The relevant controls are \code{linearStepsSpin}, \code{binaryStepsSpin}, \code{searchModeCombo}, \code{cbShowOriginal}, and \code{cbShowError}. Their values are forwarded to the OpenGL widget through setters such as \code{SetLinearSteps()}, \code{SetBinarySteps()}, \code{SetSearchMode()}, and the corresponding toggles for the visual modes.
+
+\section{Relief Mapping Pipeline}
+
+The algorithm works in two phases.
+
+First, the mesh is converted into six face maps. Each face stores the nearest visible depth from that direction and the surface normal at the corresponding point. This preprocessing step is what makes the runtime renderer fast enough to remain interactive.
+
+Second, the renderer draws the proxy cube and computes the intersection in the fragment shader. The shader transforms the fragment position into face-local coordinates, marches along the view ray, and compares the ray depth against the stored depth map. Once the ray crosses the surface, the shader shades the reconstructed point using the stored normal.
+
+The most important runtime code is in \code{shaders/mesh.frag}. The uniforms \code{linear\_steps}, \code{binary\_steps}, \code{search\_mode}, and \code{show\_error} control the two selected extensions and the debug view.
+
+\section{Selected Extensions}
+
+\subsection{Linear Search versus Linear + Binary Search}
+
+The first selected extension compares two intersection strategies.
+
+In \textbf{linear} mode, the shader samples the ray with a fixed number of steps and stops at the first crossing. This is simple and fast, but it can leave visible stair-step artifacts or miss a more precise crossing when the surface changes quickly.
+
+\begin{lstlisting}[language=GLSL, caption={Linear ray-march loop in \texttt{mesh.frag}.}]
+vec3 step_size   = search_vector / float(linear_steps);
+vec3 current_ray = vec3(uv, 0.0);
+float map_depth  = 1.0;
+
+bool out_of_bounds = false;
+bool no_hit        = true;
+
+for (int i = 0; i < linear_steps; i++) {
+    current_ray += step_size;
+
+    if (current_ray.x < 0.0 || current_ray.x > 1.0 ||
+        current_ray.y < 0.0 || current_ray.y > 1.0 ||
+        current_ray.z >= 1.0) {
+        out_of_bounds = true;
+        break;
+    }
+
+    map_depth = texture(relief_height_array,
+                    vec3(current_ray.xy, float(face_index))).r;
+    if (current_ray.z >= map_depth) {
+        no_hit = false;
+        break;
+    }
+}
+\end{lstlisting}
+
+In \textbf{linear + binary} mode, the shader first uses the same linear traversal to find the interval where the crossing happens. After that, it refines the interval with a binary search. This costs a little more, but it gives a more stable and accurate intersection, especially near silhouettes and sharp depth transitions.
+
+The binary refinement is guarded by the following condition:
+
+\begin{lstlisting}[language=GLSL, caption={Binary search guard and refinement loop in \texttt{mesh.frag}.}]
+if (search_mode == 1 && !out_of_bounds && !no_hit) {
+    vec3 prev_ray = current_ray - step_size;
+    for (int b = 0; b < binary_steps; b++) {
+        vec3  mid_ray   = (prev_ray + current_ray) * 0.5;
+        float mid_depth = texture(relief_height_array,
+                              vec3(mid_ray.xy, float(face_index))).r;
+        if (mid_ray.z < mid_depth) prev_ray    = mid_ray;
+        else                       current_ray = mid_ray;
+    }
+}
+\end{lstlisting}
+
+The if-condition ensures the binary pass only runs when the mode is set to \emph{linear + binary}, the ray has not left the UV quad, and the linear march actually found a crossing. All three must hold for the bracketed interval to be valid and worth refining.
+
+This is wired through the UI combo box \code{searchModeCombo} and the uniforms \code{linear\_steps}, \code{binary\_steps}, and \code{search\_mode} in \code{shaders/mesh.frag}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.86\textwidth]{figure1.png}
+    \caption{Comparison of linear and linear + binary search}
+\end{figure}
+
+\subsection{Error Visualization}
+
+The second selected extension is the error view. When \code{Show Error} is enabled, the shader skips the normal Phong shading and instead outputs a green-to-red heatmap based on how far the ray overshot the stored depth surface. Clean intersections appear green; larger overshoots shift toward red.
+
+\begin{lstlisting}[language=GLSL, caption={Error visualisation in \texttt{mesh.frag}.}]
+if (show_error) {
+    float overshoot = max(current_ray.z - map_depth, 0.0);
+    float t = clamp(overshoot * float(linear_steps), 0.0, 1.0);
+    fragColor = vec4(t, 1.0 - t, 0.0, 1.0); // red = excess overshoot, green = clean
+    return;
+}
+\end{lstlisting}
+
+The overshoot is the difference between the ray's final depth and the value stored in the relief map at that UV location. Multiplying by \code{linear\_steps} scales the error relative to the step size, so the heatmap stays meaningful regardless of the step count chosen in the UI. This mode is useful for seeing exactly where the search is least accurate: grazing angles, thin features, and sharp depth discontinuities in the relief map all produce visible red regions.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.86\textwidth]{figure2.png}
+    \caption{Error visualization heatmap}
+\end{figure}
+
+\subsection{Face Texture Generation and Export}
+
+The third extension adds GPU-side generation of the six relief maps and exports them to disk as PNG files. \code{GenerateReliefMaps()} in \code{glwidget.cc} sets up an offscreen FBO, renders the mesh once per face using an orthographic camera, and writes height, normal, and colour into three \code{GL\_TEXTURE\_2D\_ARRAY} layers simultaneously via multiple render targets.
+
+The six orthographic cameras are positioned at the six axis-aligned faces of the bounding cube:
+
+\begin{lstlisting}[style=cpp, caption={Face camera setup in \texttt{glwidget.cc}.}]
+float half_cube_size = max_radius * (1.0f + static_cast<float>(support_size_));
+glm::mat4x4 ortho_proj = glm::ortho(
+    -half_cube_size, half_cube_size,
+    -half_cube_size, half_cube_size,
+    0.0f, half_cube_size * 2.0f);
+
+face_views[0] = glm::lookAt(center + glm::vec3( half_cube_size, 0, 0), center, glm::vec3(0, 1, 0)); // +X
+face_views[1] = glm::lookAt(center + glm::vec3(-half_cube_size, 0, 0), center, glm::vec3(0, 1, 0)); // -X
+face_views[2] = glm::lookAt(center + glm::vec3(0,  half_cube_size, 0), center, glm::vec3(0, 0, -1)); // +Y
+face_views[3] = glm::lookAt(center + glm::vec3(0, -half_cube_size, 0), center, glm::vec3(0, 0,  1)); // -Y
+face_views[4] = glm::lookAt(center + glm::vec3(0, 0,  half_cube_size), center, glm::vec3(0, 1, 0)); // +Z
+face_views[5] = glm::lookAt(center + glm::vec3(0, 0, -half_cube_size), center, glm::vec3(0, 1, 0)); // -Z
+\end{lstlisting}
+
+Each face is rendered into its own texture array layer through \code{glFramebufferTextureLayer}. The fragment shader \code{map\_gen.frag} writes to three colour attachments at once: a \code{GL\_R32F} depth layer, a \code{GL\_RGB8} normal layer, and a \code{GL\_RGBA8} colour layer. The depth value is linearised and clamped to $[0,1]$ over the near--far range; normals are packed from $[-1,1]$ to $[0,1]$ for texture storage.
+
+\code{ExportReliefMaps()} reads the texture arrays back from the GPU and saves each face as three PNG files. Heights are converted from 32-bit float to 8-bit grayscale; normals and colours are saved as RGB images. The \code{depth\_scale} and \code{support\_size} parameters exposed in the UI both feed directly into this stage: \code{support\_size} controls how much the bounding cube extends beyond the mesh, and \code{depth\_scale} adjusts the contrast of the stored depth values, both of which trigger a map regeneration when changed.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.86\textwidth]{figure3.png}
+    \caption{Exported face textures (Back)}
+\end{figure}
+
+\end{document}

@@ -1,0 +1,298 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+    <class>MainWindow</class>
+    <widget class="QMainWindow" name="MainWindow">
+        <property name="geometry">
+            <rect>
+                <x>0</x>
+                <y>0</y>
+                <width>828</width>
+                <height>638</height>
+            </rect>
+        </property>
+        <property name="minimumSize">
+            <size>
+                <width>827</width>
+                <height>618</height>
+            </size>
+        </property>
+        <property name="windowTitle">
+            <string>Relief Mapping</string>
+        </property>
+        <widget class="QWidget" name="centralWidget">
+            <layout class="QHBoxLayout" name="horizontalLayout">
+                <item>
+                    <widget class="GLWidget" name="glwidget" native="true">
+                    </widget>
+                </item>
+                <item>
+                    <layout class="QVBoxLayout" name="sideLayout">
+                        <item>
+                            <widget class="QGroupBox" name="statsGroup">
+                                <property name="maximumSize">
+                                    <size>
+                                        <width>300</width>
+                                        <height>100</height>
+                                    </size>
+                                </property>
+                                <property name="title">
+                                    <string>Stats</string>
+                                </property>
+                                <layout class="QFormLayout" name="statsLayout">
+                                    <item row="0" column="0">
+                                        <widget class="QLabel" name="Label_Faces">
+                                            <property name="text">
+                                                <string>Faces</string>
+                                            </property>
+                                        </widget>
+                                    </item>
+                                    <item row="0" column="1">
+                                        <widget class="QLabel" name="Label_NumFaces">
+                                            <property name="text">
+                                                <string>0</string>
+                                            </property>
+                                        </widget>
+                                    </item>
+                                    <item row="1" column="0">
+                                        <widget class="QLabel" name="Label_Vertices">
+                                            <property name="text">
+                                                <string>Vertices</string>
+                                            </property>
+                                        </widget>
+                                    </item>
+                                    <item row="1" column="1">
+                                        <widget class="QLabel" name="Label_NumVertices">
+                                            <property name="text">
+                                                <string>0</string>
+                                            </property>
+                                        </widget>
+                                    </item>
+                                    <item row="2" column="0">
+                                        <widget class="QLabel" name="Label_Framerate">
+                                            <property name="text">
+                                                <string>Framerate</string>
+                                            </property>
+                                        </widget>
+                                    </item>
+                                    <item row="2" column="1">
+                                        <widget class="QLabel" name="Label_NumFramerate">
+                                            <property name="text">
+                                                <string>0</string>
+                                            </property>
+                                        </widget>
+                                    </item>
+                                </layout>
+                            </widget>
+                        </item>
+                        <item>
+                            <widget class="QGroupBox" name="reliefGroup">
+                                <property name="maximumSize">
+                                    <size>
+                                        <width>300</width>
+                                        <height>400</height>
+                                    </size>
+                                </property>
+                                <property name="title">
+                                    <string>Relief Controls</string>
+                                </property>
+                                <layout class="QFormLayout" name="reliefLayout">
+                                    <item row="0" column="0">
+                                        <widget class="QLabel" name="label_DepthScale">
+                                            <property name="text">
+                                                <string>Depth Scale</string>
+                                            </property>
+                                        </widget>
+                                    </item>
+                                    <item row="0" column="1">
+                                        <widget class="QDoubleSpinBox" name="depthScaleSpin">
+                                            <property name="minimum">
+                                                <double>0.0</double>
+                                            </property>
+                                            <property name="maximum">
+                                                <double>4.0</double>
+                                            </property>
+                                            <property name="singleStep">
+                                                <double>0.1</double>
+                                            </property>
+                                            <property name="value">
+                                                <double>1.0</double>
+                                            </property>
+                                        </widget>
+                                    </item>
+                                    <item row="1" column="0">
+                                        <widget class="QLabel" name="label_SupportSize">
+                                            <property name="text">
+                                                <string>Support Size</string>
+                                            </property>
+                                        </widget>
+                                    </item>
+                                    <item row="1" column="1">
+                                        <widget class="QDoubleSpinBox" name="supportSizeSpin">
+                                            <property name="minimum">
+                                                <double>0.0</double>
+                                            </property>
+                                            <property name="maximum">
+                                                <double>0.5</double>
+                                            </property>
+                                            <property name="singleStep">
+                                                <double>0.01</double>
+                                            </property>
+                                            <property name="value">
+                                                <double>0.05</double>
+                                            </property>
+                                        </widget>
+                                    </item>
+                                    <item row="2" column="0">
+                                        <widget class="QLabel" name="label_LinearSteps">
+                                            <property name="text">
+                                                <string>Linear Steps</string>
+                                            </property>
+                                        </widget>
+                                    </item>
+                                    <item row="2" column="1">
+                                        <widget class="QSpinBox" name="linearStepsSpin">
+                                            <property name="minimum">
+                                                <number>1</number>
+                                            </property>
+                                            <property name="maximum">
+                                                <number>1000</number>
+                                            </property>
+                                            <property name="value">
+                                                <number>48</number>
+                                            </property>
+                                        </widget>
+                                    </item>
+                                    <item row="3" column="0">
+                                        <widget class="QLabel" name="label_BinarySteps">
+                                            <property name="text">
+                                                <string>Binary Steps</string>
+                                            </property>
+                                        </widget>
+                                    </item>
+                                    <item row="3" column="1">
+                                        <widget class="QSpinBox" name="binaryStepsSpin">
+                                            <property name="minimum">
+                                                <number>1</number>
+                                            </property>
+                                            <property name="maximum">
+                                                <number>1000</number>
+                                            </property>
+                                            <property name="value">
+                                                <number>8</number>
+                                            </property>
+                                        </widget>
+                                    </item>
+                                    <item row="4" column="0">
+                                        <widget class="QLabel" name="label_SearchMode">
+                                            <property name="text">
+                                                <string>Search Mode</string>
+                                            </property>
+                                        </widget>
+                                    </item>
+                                    <item row="4" column="1">
+                                        <widget class="QComboBox" name="searchModeCombo">
+                                            <item>
+                                                <property name="text">
+                                                    <string>linear</string>
+                                                </property>
+                                            </item>
+                                            <item>
+                                                <property name="text">
+                                                    <string>linear + binary</string>
+                                                </property>
+                                            </item>
+                                        </widget>
+                                    </item>
+                                    <item row="5" column="0">
+                                        <widget class="QCheckBox" name="cbShowOriginal">
+                                            <property name="text">
+                                                <string>Show Original Mesh</string>
+                                            </property>
+                                        </widget>
+                                    </item>
+                                    <item row="6" column="0">
+                                        <widget class="QCheckBox" name="cbShowError">
+                                            <property name="text">
+                                                <string>Show Error</string>
+                                            </property>
+                                        </widget>
+                                    </item>
+                                    <item row="7" column="0">
+                                        <widget class="QPushButton" name="btnExportMaps">
+                                            <property name="text">
+                                                <string>Export Maps</string>
+                                            </property>
+                                        </widget>
+                                    </item>
+                                </layout>
+                            </widget>
+                        </item>
+                    </layout>
+                </item>
+            </layout>
+        </widget>
+        <widget class="QMenuBar" name="menuBar">
+            <property name="geometry">
+                <rect>
+                    <x>0</x>
+                    <y>0</y>
+                    <width>828</width>
+                    <height>22</height>
+                </rect>
+            </property>
+            <widget class="QMenu" name="menuFile">
+                <property name="title">
+                    <string>File</string>
+                </property>
+                <addaction name="actionLoad" />
+                <addaction name="separator" />
+                <addaction name="actionQuit" />
+            </widget>
+            <addaction name="menuFile" />
+        </widget>
+        <action name="actionQuit">
+            <property name="text">
+                <string>Quit</string>
+            </property>
+        </action>
+        <action name="actionLoad">
+            <property name="text">
+                <string>Load Model...</string>
+            </property>
+        </action>
+    </widget>
+    <customwidgets>
+        <customwidget>
+            <class>GLWidget</class>
+            <extends>QWidget</extends>
+            <header>glwidget.h</header>
+            <container>1</container>
+            <slots>
+                <signal>SetFaces(QString)</signal>
+                <signal>SetVertices(QString)</signal>
+                <signal>SetFramerate(QString)</signal>
+            </slots>
+        </customwidget>
+    </customwidgets>
+    <resources />
+    <connections>
+        <connection>
+            <sender>glwidget</sender>
+            <signal>SetFaces(QString)</signal>
+            <receiver>Label_NumFaces</receiver>
+            <slot>setText(QString)</slot>
+        </connection>
+        <connection>
+            <sender>glwidget</sender>
+            <signal>SetVertices(QString)</signal>
+            <receiver>Label_NumVertices</receiver>
+            <slot>setText(QString)</slot>
+        </connection>
+        <connection>
+            <sender>glwidget</sender>
+            <signal>SetFramerate(QString)</signal>
+            <receiver>Label_NumFramerate</receiver>
+            <slot>setText(QString)</slot>
+        </connection>
+    </connections>
+</ui>
